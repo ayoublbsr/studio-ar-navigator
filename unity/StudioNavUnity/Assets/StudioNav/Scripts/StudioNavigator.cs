@@ -5,6 +5,9 @@ using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.XR.ARSubsystems;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
 
 namespace StudioNav
 {
@@ -39,9 +42,13 @@ namespace StudioNav
         public float maxSlope = 40f;
 
         [Header("Look")]
-        public Color arrowColor = new Color(0f, 0.9f, 1f, 0.9f);
-        public Color modelColor = new Color(1f, 1f, 1f, 0.12f);
-        public Color outlineColor = new Color(1f, 0.75f, 0f, 1f);
+        public NavTheme theme = NavTheme.Cyan;
+        [Tooltip("Draw a line on the floor along the whole route, under the arrows.")]
+        public bool showRouteLine = true;
+
+        [Header("Preview on the PC (press Play in the Unity editor)")]
+        [Tooltip("Where the preview camera starts, model cm (Z up). Fly with W A S D, Q / E, right mouse to look.")]
+        public Vector3 previewStartCm = new Vector3(-200f, 150f, 0f);
 
         enum Mode { StartingAR, Scanning, Ready, Navigating, Arrived }
 
@@ -58,7 +65,10 @@ namespace StudioNav
         Transform building;
         MeshRenderer modelRenderer;
         readonly List<LineRenderer> outlines = new List<LineRenderer>();
-        Material arrowMat, arrowOnTopMat, modelMat, outlineMat;
+        Material arrowMat, arrowOnTopMat, modelMat, outlineMat, pathMat;
+        LineRenderer routeLine;
+        bool editorPreview;
+        float previewYaw, previewPitch;
         NavMeshDataInstance navInstance;
         bool navReady;
 
@@ -92,10 +102,13 @@ namespace StudioNav
             foreach (var a in anchors) if (a.image == null) a.printedWidthCm = qrWidthCm;
 
             var shader = Shader.Find("StudioNav/Unlit");
-            arrowMat = MakeMat(shader, arrowColor, UnityEngine.Rendering.CompareFunction.LessEqual, 3100);
-            arrowOnTopMat = MakeMat(shader, arrowColor, UnityEngine.Rendering.CompareFunction.Always, 3200);
-            modelMat = MakeMat(shader, modelColor, UnityEngine.Rendering.CompareFunction.LessEqual, 3000);
-            outlineMat = MakeMat(shader, outlineColor, UnityEngine.Rendering.CompareFunction.LessEqual, 3050);
+            arrowMat = MakeMat(shader, Color.white, UnityEngine.Rendering.CompareFunction.LessEqual, 3100);
+            arrowOnTopMat = MakeMat(shader, Color.white, UnityEngine.Rendering.CompareFunction.Always, 3200);
+            modelMat = MakeMat(shader, Color.white, UnityEngine.Rendering.CompareFunction.LessEqual, 3000);
+            outlineMat = MakeMat(shader, Color.white, UnityEngine.Rendering.CompareFunction.LessEqual, 3050);
+            pathMat = MakeMat(shader, Color.white, UnityEngine.Rendering.CompareFunction.LessEqual, 3090);
+            editorPreview = Application.isEditor;
+            ApplyTheme();
 
             BuildBuilding();
             BuildGuides();
@@ -105,6 +118,9 @@ namespace StudioNav
         {
             origin = FindAnyObjectByType<XROrigin>();
             cam = origin != null && origin.Camera != null ? origin.Camera : Camera.main;
+            if (cam == null) cam = new GameObject("Preview Camera").AddComponent<Camera>();
+
+            if (editorPreview) { StartPreview(); yield break; }
 
             while (ARSession.state < ARSessionState.Ready && ARSession.state != ARSessionState.Unsupported)
                 yield return null;
@@ -117,6 +133,71 @@ namespace StudioNav
         void OnDestroy()
         {
             if (navReady) NavMesh.RemoveNavMeshData(navInstance);
+        }
+
+        void ApplyTheme()
+        {
+            var c = ThemeColors.For(theme);
+            arrowMat.SetColor("_Color", c.arrow);
+            arrowOnTopMat.SetColor("_Color", c.arrow);
+            pathMat.SetColor("_Color", c.path);
+            outlineMat.SetColor("_Color", c.outline);
+            var m = c.model;
+            if (editorPreview) m.a = Mathf.Max(m.a, 0.3f);
+            modelMat.SetColor("_Color", m);
+        }
+
+        /// <summary>No phone in the editor: show the building at the origin and fly a camera through it.</summary>
+        void StartPreview()
+        {
+            foreach (var b in cam.GetComponents<Behaviour>())
+            {
+                var n = b.GetType().Name;
+                if (n == "TrackedPoseDriver" || n == "ARCameraBackground" || n == "ARCameraManager") b.enabled = false;
+            }
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.12f, 0.13f, 0.16f);
+            building.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            building.gameObject.SetActive(true);
+            aligned = true;
+            var start = ToLocal(previewStartCm) + Vector3.up * 1.5f;
+            var qr = anchors.Count > 0 ? ToLocal(anchors[0].centerCm) : start + Vector3.forward;
+            var look = qr - start; look.y = 0f;
+            previewYaw = look.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(look).eulerAngles.y : 0f;
+            previewPitch = 15f;
+            cam.transform.SetPositionAndRotation(start, Quaternion.Euler(previewPitch, previewYaw, 0f));
+            mode = Mode.Ready;
+        }
+
+        void UpdatePreviewCamera()
+        {
+            Vector3 move = Vector3.zero; Vector2 lookDelta = Vector2.zero; bool fast = false;
+#if ENABLE_INPUT_SYSTEM
+            var kb = Keyboard.current; var mouse = Mouse.current;
+            if (kb != null)
+            {
+                if (kb.wKey.isPressed || kb.upArrowKey.isPressed) move.z += 1f;
+                if (kb.sKey.isPressed || kb.downArrowKey.isPressed) move.z -= 1f;
+                if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) move.x += 1f;
+                if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) move.x -= 1f;
+                if (kb.eKey.isPressed) move.y += 1f;
+                if (kb.qKey.isPressed) move.y -= 1f;
+                fast = kb.shiftKey.isPressed;
+            }
+            if (mouse != null && mouse.rightButton.isPressed) lookDelta = mouse.delta.ReadValue() * 0.15f;
+#elif ENABLE_LEGACY_INPUT_MANAGER
+            move = new Vector3(Input.GetAxisRaw("Horizontal"), 0f, Input.GetAxisRaw("Vertical"));
+            if (Input.GetKey(KeyCode.E)) move.y += 1f;
+            if (Input.GetKey(KeyCode.Q)) move.y -= 1f;
+            fast = Input.GetKey(KeyCode.LeftShift);
+            if (Input.GetMouseButton(1)) lookDelta = new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) * 3f;
+#endif
+            previewYaw += lookDelta.x;
+            previewPitch = Mathf.Clamp(previewPitch - lookDelta.y, -80f, 80f);
+            var yawRot = Quaternion.Euler(0f, previewYaw, 0f);
+            float speed = (fast ? 4f : 1.5f) * Time.deltaTime;
+            cam.transform.position += (yawRot * new Vector3(move.x, 0f, move.z) + Vector3.up * move.y) * speed;
+            cam.transform.rotation = Quaternion.Euler(previewPitch, previewYaw, 0f);
         }
 
         static Material MakeMat(Shader shader, Color c, UnityEngine.Rendering.CompareFunction zTest, int queue)
@@ -344,6 +425,18 @@ namespace StudioNav
             }
             guideArrow.gameObject.SetActive(false);
 
+            var lineGo = new GameObject("Route line");
+            lineGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f); // lie flat on the floor
+            routeLine = lineGo.AddComponent<LineRenderer>();
+            routeLine.useWorldSpace = true;
+            routeLine.alignment = LineAlignment.TransformZ;
+            routeLine.widthMultiplier = 0.06f;
+            routeLine.numCornerVertices = 4;
+            routeLine.numCapVertices = 4;
+            routeLine.sharedMaterial = pathMat;
+            routeLine.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            routeLine.enabled = false;
+
             destBeam = Primitive(PrimitiveType.Cylinder, "Destination beam", arrowMat);
             destRing = Primitive(PrimitiveType.Cylinder, "Destination ring", arrowMat);
         }
@@ -411,6 +504,7 @@ namespace StudioNav
             guideArrow.gameObject.SetActive(false);
             destBeam.gameObject.SetActive(false);
             destRing.gameObject.SetActive(false);
+            routeLine.enabled = false;
         }
 
         Vector3 UserFloorLocal()
@@ -512,6 +606,14 @@ namespace StudioNav
             destRing.localScale = new Vector3(0.6f, 0.005f, 0.6f);
             destBeam.gameObject.SetActive(true);
             destRing.gameObject.SetActive(true);
+
+            // Route line along the whole trajectory.
+            routeLine.enabled = showRouteLine && mode == Mode.Navigating;
+            if (routeLine.enabled)
+            {
+                routeLine.positionCount = pathWorld.Count;
+                for (int i = 0; i < pathWorld.Count; i++) routeLine.SetPosition(i, pathWorld[i] + Vector3.up * 0.012f);
+            }
         }
 
         bool TargetBehind()
@@ -528,6 +630,7 @@ namespace StudioNav
         {
             if (cam == null) return;
             if (modelRenderer != null) modelRenderer.enabled = showModel;
+            if (editorPreview) UpdatePreviewCamera();
             switch (mode)
             {
                 case Mode.Scanning: UpdateScan(); break;
@@ -539,6 +642,7 @@ namespace StudioNav
 
         void Rescan()
         {
+            if (editorPreview) { StartPreview(); return; }
             HideGuides();
             mode = Mode.Scanning;
             sampleCount = 0; scanAnchor = -1;
@@ -710,6 +814,14 @@ namespace StudioNav
             if (GUILayout.Button("Re-scan QR", buttonStyle)) Rescan();
             if (GUILayout.Button(showModel ? "Hide model" : "Show model", buttonStyle)) showModel = !showModel;
             if (GUILayout.Button(showAdjust ? "Close" : "Adjust", buttonStyle)) showAdjust = !showAdjust;
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Theme: " + theme, buttonStyle))
+            {
+                theme = (NavTheme)(((int)theme + 1) % System.Enum.GetValues(typeof(NavTheme)).Length);
+                ApplyTheme();
+            }
+            if (GUILayout.Button(showRouteLine ? "Hide route line" : "Show route line", buttonStyle)) showRouteLine = !showRouteLine;
             GUILayout.EndHorizontal();
             if (!showAdjust) return;
 

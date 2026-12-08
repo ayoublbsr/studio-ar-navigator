@@ -34,6 +34,12 @@ measure the **black square** with a ruler, then **Re-scan QR > QR size** and ent
 
 If the camera never finds the QR, use the backup: hold the phone **flat against the QR, screen towards you**, and tap **Align by touching the QR**.
 
+## Preview on the PC
+
+Press **Play** in Unity: no phone needed. The building appears with the QR square, you pick a place and see the route line and arrows from where the camera stands.
+Fly with **W A S D**, **Q / E** (down / up), hold the **right mouse button** to look, **Shift** to go faster.
+**Theme** switches the colour set (Cyan, Neon, Gold, Minimal, Night); **Show/Hide route line** toggles the line on the floor. Both are also on the Studio Navigator object in the Inspector.
+
 ## How it works (and how to add floors)
 
 - `Assets/StudioNav/Resources/StudioNav/studio_obj.bytes` is `studio.obj` (Fusion export, **cm, Z up**). It is read exactly: Unity metres = cm / 100, with Fusion Z becoming Unity Y. Nothing is rescaled by eye.
