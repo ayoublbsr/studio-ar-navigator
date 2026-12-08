@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Studio AR navigator</title>
+<style>
+  :root { --accent:#00c2ff; --ok:#2ee59d; --bg:#0d1117; --card:#161b22; --text:#e6edf3; --muted:#8b949e; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui, -apple-system, Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  #home { max-width:520px; margin:0 auto; padding:20px 18px 40px; }
+  h1 { font-size:22px; margin:6px 0 4px; }
+  p { color:var(--muted); line-height:1.45; margin:6px 0; }
+  .card { background:var(--card); border-radius:14px; padding:14px; margin:14px 0; }
+  label { display:block; font-size:13px; color:var(--muted); margin:10px 0 4px; }
+  input, select { width:100%; padding:11px 12px; font-size:16px; border-radius:10px; border:1px solid #30363d; background:#0d1117; color:var(--text); }
+  .row { display:flex; gap:10px; } .row > div { flex:1; }
+  button { font-size:17px; padding:14px 18px; border-radius:12px; border:0; background:var(--accent); color:#00131a; font-weight:700; width:100%; margin-top:14px; }
+  button.secondary { background:#30363d; color:var(--text); font-weight:600; }
+  #support { font-size:14px; margin-top:10px; }
+  summary { cursor:pointer; font-weight:600; }
+  a { color:var(--accent); }
+
+  /* AR overlay */
+  #overlay { display:none; position:fixed; inset:0; pointer-events:none; font-family:system-ui, sans-serif; }
+  #overlay.on { display:block; }
+  #topbar { pointer-events:auto; position:absolute; top:0; left:0; right:0; padding:12px 12px 10px; background:linear-gradient(#000c, #0000); }
+  #status { font-size:17px; font-weight:700; text-shadow:0 1px 3px #000; }
+  #sub { font-size:14px; color:#ddd; margin-top:3px; text-shadow:0 1px 3px #000; }
+  #frame { position:absolute; left:50%; top:45%; width:62vw; height:62vw; max-width:340px; max-height:340px; transform:translate(-50%,-50%);
+           border:3px solid #fff8; border-radius:22px; box-shadow:0 0 0 2000px #0003; }
+  #frame.found { border-color:var(--ok); }
+  #bottombar { pointer-events:auto; position:absolute; left:0; right:0; bottom:0; padding:10px 12px 18px; background:linear-gradient(#0000, #000c); display:flex; gap:8px; align-items:center; }
+  #bottombar input { flex:1; padding:10px; font-size:16px; background:#000a; }
+  #bottombar button { width:auto; margin:0; padding:10px 12px; font-size:14px; }
+  #dist { position:absolute; left:50%; bottom:86px; transform:translateX(-50%); font-size:34px; font-weight:800; text-shadow:0 2px 6px #000; display:none; }
+  #destPanel { display:none; pointer-events:auto; position:absolute; left:12px; right:12px; bottom:90px; background:#000c; border-radius:16px; padding:14px; }
+  #destPanel input { flex:1; padding:10px; font-size:16px; border-radius:10px; }
+  #destPanel button { width:auto; margin:0; padding:10px 14px; font-size:15px; }
+  #destButtons { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  #destButtons button { flex:1; font-size:18px; padding:14px; }
+  #tapHint { position:absolute; left:50%; top:50%; width:22px; height:22px; margin:-11px 0 0 -11px; border:3px solid #fff; border-radius:50%; display:none; }
+</style>
+</head>
+<body>
+<div id="home">
+  <h1>Studio AR navigator</h1>
+  <p>Scan the QR code on the studio wall, pick where you want to go, then follow the 3D arrows.</p>
+
+  <div class="card">
+    <p>1. Tap Start and point the camera at the QR code on the window.<br>2. When the room is found, search for a place (Door) and tap it.<br>3. Follow the arrows. If you turn away, the orange arrow in front of you shows which way to turn.</p>
+    <datalist id="destList"></datalist>
+    <button id="startBtn">Start AR</button>
+    <div id="support"></div>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>QR code placement (setup)</summary>
+      <p>These must match where the printed QR really is. The defaults are the recommended spot: the wall facing the door, in the middle, centre 1.40 m above the floor, 15 cm print.</p>
+      <label for="qrWall">Wall</label>
+      <select id="qrWall">
+        <option value="oppDoor">Wall facing the door</option>
+        <option value="door">Door wall</option>
+        <option value="window">Window wall</option>
+        <option value="oppWindow">Wall facing the window</option>
+      </select>
+      <div class="row">
+        <div><label for="qrAlong">From left corner (m, facing the wall)</label><input id="qrAlong" type="number" step="0.01"></div>
+        <div><label for="qrHeight">Centre height (m)</label><input id="qrHeight" type="number" step="0.01"></div>
+      </div>
+      <label for="qrSize">QR printed size, black square side (m)</label>
+      <input id="qrSize" type="number" step="0.005">
+      <button class="secondary" id="resetBtn">Reset to defaults</button>
+      <p style="margin-top:12px">Print the QR: <a href="qr.pdf">qr.pdf</a> (print at 100% / “actual size”).</p>
+    </details>
+  </div>
+  <p style="font-size:13px">Needs Android with Chrome and Google Play Services for AR. Hold the phone 0.5–1.5 m from the QR, straight on.</p>
+</div>
+
+<div id="overlay">
+  <div id="topbar"><div id="status">Point the camera at the QR code</div><div id="sub"></div></div>
+  <div id="frame"></div>
+  <div id="tapHint"></div>
+  <div id="dist"></div>
+  <div id="destPanel">
+    <div style="font-weight:700;font-size:18px;margin-bottom:8px">Where do you want to go?</div>
+    <div style="display:flex;gap:8px"><input id="destAR" list="destList" placeholder="Search… e.g. door" autocomplete="off"><button id="searchBtn">Search</button></div>
+    <div id="searchMsg" style="font-size:13px;color:#ccc;margin-top:6px"></div>
+    <div id="destButtons"></div>
+  </div>
+  <div id="bottombar">
+    <button class="secondary" id="changeBtn" style="display:none">Change place</button>
+    <button class="secondary" id="ghostBtn">Model</button>
+    <button class="secondary" id="rescanBtn">Re-scan</button>
+    <button class="secondary" id="exitBtn">Exit</button>
+  </div>
+</div>
+
+<script src="lib/jsQR.js"></script>
+<script type="importmap">{ "imports": { "three": "./lib/three.module.js" } }</script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
