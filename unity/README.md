@@ -2,12 +2,12 @@
 
 Unity version of the studio AR navigator: point the phone at the QR on the window, the app lines up the studio model on the real room, you pick **Door** (or type it), and arrows on the floor plus a floating arrow lead you there.
 
-Built with AR Foundation 6.3 + Google ARCore, for Android phones such as Samsung Galaxy.
+Built with AR Foundation 6.5 + Google ARCore, for Android phones such as Samsung Galaxy.
 
 ## What you need
 
 - A computer (Windows or Mac) with **Unity Hub**: https://unity.com/download
-- **Unity 6.3 LTS** (6000.3) installed from Unity Hub **with "Android Build Support"** ticked, and under it **OpenJDK** and **Android SDK & NDK Tools** ticked too. (Unity 6.0 LTS or newer also works.)
+- **Unity 6.5** (6000.5) installed from Unity Hub **with "Android Build Support"** ticked, and under it **OpenJDK** and **Android SDK & NDK Tools** ticked too. (Other Unity 6 versions: change the AR Foundation / ARCore versions in Packages/manifest.json to the ones Package Manager offers.)
 - The Samsung phone and a USB cable.
 - The printed QR (`qr.pdf` at the root of this repo, printed at 100 %), taped flat in the centre of the window.
 

@@ -67,11 +67,11 @@ namespace StudioNav.EditorTools
             PlayerSettings.SetApplicationIdentifier(android, "com.studionav.app");
             PlayerSettings.SetScriptingBackend(android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-            PlayerSettings.Android.minSdkVersion = (AndroidSdkVersions)24; // ARCore needs Android 7.0+
+            PlayerSettings.Android.minSdkVersion = (AndroidSdkVersions)26; // Unity 6.5 needs Android 8.0+
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
             PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { UnityEngine.Rendering.GraphicsDeviceType.OpenGLES3 });
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
-            log.AppendLine("• Android: IL2CPP, ARM64, OpenGL ES 3, Android 7.0+, portrait, id com.studionav.app.");
+            log.AppendLine("• Android: IL2CPP, ARM64, OpenGL ES 3, Android 8.0+, portrait, id com.studionav.app.");
 
             // AR Foundation reads the phone pose through the Input System package.
             var ps = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset");
