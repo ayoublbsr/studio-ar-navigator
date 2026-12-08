@@ -679,7 +679,7 @@ namespace StudioNav
         void OnGUI()
         {
             EnsureStyles();
-            float s = Mathf.Max(1f, Screen.width / 400f);
+            float s = Mathf.Max(0.5f, Mathf.Min(Screen.width / 400f, Screen.height / 500f));
             GUI.matrix = Matrix4x4.Scale(new Vector3(s, s, 1f));
             float w = Screen.width / s, h = Screen.height / s;
             var safe = Screen.safeArea;

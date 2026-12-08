@@ -79,9 +79,9 @@ namespace StudioNav.EditorTools
             {
                 var so = new SerializedObject(ps[0]);
                 var prop = so.FindProperty("activeInputHandler");
-                if (prop != null && prop.intValue == 0)
+                if (prop != null && prop.intValue != 1)
                 {
-                    prop.intValue = 2; // Both
+                    prop.intValue = 1; // Input System Package only ("Both" is not supported on Android)
                     so.ApplyModifiedPropertiesWithoutUndo();
                     log.AppendLine("• Turned on the Input System. Unity may ask to restart: say Yes.");
                 }
