@@ -1,0 +1,12 @@
+StudioNavUnity/[Ll]ibrary/
+StudioNavUnity/[Tt]emp/
+StudioNavUnity/[Oo]bj/
+StudioNavUnity/[Bb]uild/
+StudioNavUnity/[Bb]uilds/
+StudioNavUnity/[Ll]ogs/
+StudioNavUnity/[Uu]ser[Ss]ettings/
+StudioNavUnity/*.csproj
+StudioNavUnity/*.sln
+StudioNavUnity/.vs/
+StudioNavUnity/*.apk
+StudioNavUnity/*.aab

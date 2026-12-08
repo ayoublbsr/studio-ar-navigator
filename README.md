@@ -6,3 +6,7 @@ WebXR app (Android Chrome + three.js): scan the QR code taped in the centre of t
 - `qr.pdf`: printable 15 cm QR (print at 100%).
 - `studio.obj`: studio model (cm, Z up), shown as a wireframe to check the alignment.
 - `lib/`: three.js 0.187 and jsQR 1.4.0.
+
+## Unity version (Android app)
+
+`unity/StudioNavUnity` is a Unity 6 + AR Foundation/ARCore version that you install on the phone. Build steps: [unity/README.md](unity/README.md).
